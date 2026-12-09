@@ -1,0 +1,591 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rifa GIAES</title>
+<meta name="description" content="Rifa de GIAES: revienta un globo para sacar un número. Cada número sale una sola vez.">
+<link rel="icon" href="img/utero-bandera.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Lexend:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --magenta:#E8247F;   /* GIAES logo */
+  --chicle:#FF6FD0;    /* bubblegum balloons */
+  --rubor:#FFD3EE;     /* blush */
+  --uva:#5A1FA0;       /* mascot sneakers */
+  --ciruela:#2E0B45;   /* text ink */
+  --blanco:#FFFFFF;
+  --disc-cy:45.6vh;    /* center of the podium disc in escenario.jpg */
+  --disc-d:65vh;
+  --ease-pop:cubic-bezier(.2,1.6,.4,1);
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{
+  font-family:"Lexend",system-ui,sans-serif;
+  color:var(--ciruela);
+  background:#F46BD8 url(img/escenario.jpg) center center / cover no-repeat;
+  overflow:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+:focus-visible{outline:4px solid var(--uva);outline-offset:3px;border-radius:12px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* ---------- Top bar ---------- */
+.top{
+  position:fixed;inset:0 0 auto 0;display:flex;justify-content:space-between;align-items:flex-start;
+  padding:clamp(10px,2vh,24px) clamp(12px,2vw,32px);z-index:20;pointer-events:none;
+}
+.top > *{pointer-events:auto}
+.logo{background:var(--blanco);border-radius:999px;padding:.6vh 1.6vh;display:block;box-shadow:0 6px 20px rgba(120,0,80,.18)}
+.logo img{height:clamp(34px,6vh,70px);display:block}
+.tools{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.tool{
+  background:rgba(255,255,255,.78);backdrop-filter:blur(6px);
+  border-radius:999px;padding:.55em 1em;font-size:clamp(13px,1.6vh,17px);font-weight:500;
+  display:inline-flex;align-items:center;gap:.45em;transition:background .15s;
+}
+.tool:hover{background:var(--blanco)}
+.tool:disabled{opacity:.45;cursor:default}
+.tool svg{width:1.2em;height:1.2em}
+
+/* ---------- Stage ---------- */
+.stage{position:fixed;inset:0}
+.disc{
+  position:absolute;left:50%;top:var(--disc-cy);width:var(--disc-d);height:var(--disc-d);
+  max-width:94vw;max-height:94vw;
+  transform:translate(-50%,-50%);border-radius:50%;
+  display:grid;place-items:center;text-align:center;z-index:2;
+}
+.numero{
+  font-family:"Bagel Fat One",system-ui,sans-serif;
+  font-size:min(30vh,40vw);line-height:1;color:var(--magenta);
+  text-shadow:0 .04em 0 var(--blanco),0 .09em .12em rgba(130,0,80,.25);
+  font-variant-numeric:tabular-nums;
+}
+.numero.slam{animation:slam .7s var(--ease-pop)}
+.numero.largo{font-size:min(22vh,28vw)}
+@keyframes slam{0%{transform:scale(0) rotate(-12deg);opacity:0}100%{transform:scale(1) rotate(0)}}
+.idle{font-size:clamp(18px,3.2vh,34px);font-weight:500;max-width:14em;line-height:1.3;color:var(--ciruela)}
+.idle strong{display:block;font-family:"Bagel Fat One";font-weight:400;font-size:1.9em;color:var(--magenta);margin-bottom:.15em;line-height:1.05}
+.orden{display:block;font-size:clamp(14px,2.4vh,26px);font-weight:500;margin-top:.4em;color:var(--ciruela)}
+
+/* ---------- Balloons ---------- */
+.globos{position:absolute;inset:0;z-index:3;pointer-events:none}
+.globo{
+  position:absolute;left:var(--x);top:var(--y);
+  width:var(--w);aspect-ratio:100/170;transform:translate(-50%,-50%);
+  pointer-events:auto;padding:0;border-radius:40% 40% 45% 45%;
+  transition:left .9s ease, top .9s ease;
+}
+.globo .cuerpo{width:100%;height:100%;display:block;transform-origin:50% 40%;
+  animation:flotar var(--dur) ease-in-out var(--del) infinite alternate}
+.globo:hover .cuerpo{filter:brightness(1.06)}
+.globo.entra .cuerpo{animation:entra 1.1s cubic-bezier(.2,.9,.3,1) both, flotar var(--dur) ease-in-out 1.1s infinite alternate}
+.globo.inflando .cuerpo{animation:inflar 1.15s ease-in forwards}
+.globo.reventado{visibility:hidden;pointer-events:none}
+@keyframes flotar{
+  0%{transform:translateY(0) rotate(calc(var(--r) * -1))}
+  100%{transform:translateY(-2.2vh) rotate(var(--r))}
+}
+@keyframes entra{0%{transform:translateY(80vh) scale(.6);opacity:0}100%{transform:none;opacity:1}}
+@keyframes inflar{
+  0%{transform:scale(1)}
+  20%{transform:scale(1.08,1.02) rotate(-3deg)}
+  40%{transform:scale(1.12,1.2) rotate(3deg)}
+  60%{transform:scale(1.3,1.24) rotate(-4deg)}
+  80%{transform:scale(1.38,1.46) rotate(4deg)}
+  92%{transform:scale(1.58,1.52) rotate(-2deg)}
+  100%{transform:scale(1.7,1.66)}
+}
+
+/* ---------- Mascots ---------- */
+.mascota{position:absolute;z-index:1;pointer-events:none;user-select:none}
+.m-izq{left:1vw;bottom:9vh;height:min(34vh,38vw);transition:transform .2s}
+.m-izq.salta{animation:salta .8s var(--ease-pop)}
+@keyframes salta{0%{transform:none}35%{transform:translateY(-6vh) rotate(-6deg)}100%{transform:none}}
+.m-der{right:1.5vw;bottom:9vh;height:min(32vh,34vw);transform:translateY(130%);transition:transform .55s var(--ease-pop)}
+.m-der.ve{transform:none}
+.globito{
+  position:absolute;right:calc(1.5vw + min(20vh,22vw));bottom:calc(9vh + min(27vh,30vw));z-index:4;
+  background:var(--blanco);border-radius:1.2em 1.2em .2em 1.2em;padding:.5em .9em;
+  font-weight:700;font-size:clamp(15px,2.6vh,28px);color:var(--magenta);
+  box-shadow:0 8px 24px rgba(120,0,80,.2);
+  transform:scale(0);transform-origin:100% 100%;transition:transform .35s var(--ease-pop) .15s;
+}
+.globito.ve{transform:scale(1)}
+
+/* ---------- Main button ---------- */
+.sortear{
+  position:absolute;left:50%;bottom:12.5vh;transform:translateX(-50%);z-index:5;
+  font-family:"Bagel Fat One";font-size:clamp(22px,4.6vh,52px);letter-spacing:.01em;
+  color:var(--blanco);background:var(--magenta);
+  padding:.32em 1.25em .38em;border-radius:999px;
+  box-shadow:0 .14em 0 #A80F57,0 .35em .8em rgba(140,0,70,.35);
+  transition:transform .12s,box-shadow .12s;
+}
+.sortear:hover{transform:translateX(-50%) translateY(-2px)}
+.sortear:active{transform:translateX(-50%) translateY(.1em);box-shadow:0 .04em 0 #A80F57,0 .2em .5em rgba(140,0,70,.3)}
+.sortear:disabled{filter:saturate(.5);opacity:.75;cursor:wait}
+.tecla{display:block;font-family:"Lexend";font-size:.32em;font-weight:500;opacity:.85;letter-spacing:0;margin-top:.1em}
+
+/* ---------- Drawn tray ---------- */
+.bandeja{
+  position:fixed;left:0;right:0;bottom:0;z-index:6;
+  display:flex;align-items:center;gap:clamp(10px,2vw,28px);
+  padding:1vh clamp(12px,2vw,32px);min-height:8.5vh;
+  background:rgba(255,255,255,.72);backdrop-filter:blur(8px);
+}
+.bandeja h2{font-size:clamp(13px,1.9vh,20px);font-weight:500;white-space:nowrap}
+.salieron{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:6px;flex:1;max-height:12vh;overflow-y:auto;align-content:flex-start}
+.salieron li{
+  min-width:clamp(30px,4.4vh,48px);height:clamp(30px,4.4vh,48px);padding:0 .35em;border-radius:999px;
+  display:grid;place-items:center;font-weight:700;font-size:clamp(13px,2vh,22px);
+  background:var(--rubor);color:var(--ciruela);font-variant-numeric:tabular-nums;
+}
+.salieron li:last-child:not(.vacio){background:var(--magenta);color:var(--blanco);animation:chip .5s var(--ease-pop)}
+@keyframes chip{from{transform:scale(0)}to{transform:scale(1)}}
+.salieron .vacio{background:none;font-weight:400;font-size:clamp(13px,1.9vh,20px);color:var(--ciruela);opacity:.7;padding:0}
+.quedan{font-size:clamp(14px,2.2vh,24px);white-space:nowrap;text-align:right}
+.quedan b{font-family:"Bagel Fat One";font-weight:400;font-size:1.5em;color:var(--uva)}
+
+/* ---------- Setup screen ---------- */
+.inicio{
+  position:fixed;inset:0;z-index:30;
+  background:#F46BD8 url(img/burbujas.jpg) center / cover no-repeat;
+  display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);align-items:center;
+  padding:4vh 6vw;gap:3vw;
+}
+.inicio[hidden]{display:none}
+.inicio .logo{justify-self:start;margin-bottom:4vh}
+.inicio .logo img{height:clamp(44px,8vh,90px)}
+.inicio h1{
+  font-family:"Bagel Fat One";font-weight:400;color:var(--blanco);
+  font-size:clamp(44px,10.5vh,128px);line-height:.95;letter-spacing:-.01em;
+  text-shadow:0 .05em 0 var(--magenta),0 .12em .25em rgba(120,0,80,.3);
+  max-width:9ch;
+}
+.inicio .sub{font-size:clamp(16px,2.6vh,28px);margin:2.5vh 0 4vh;max-width:28em;line-height:1.4;color:var(--ciruela)}
+.campo{display:flex;align-items:center;gap:.6em;flex-wrap:wrap;font-size:clamp(18px,3vh,32px);font-weight:500}
+.paso{
+  display:flex;align-items:center;background:var(--blanco);border-radius:999px;padding:.2em;
+  box-shadow:0 6px 20px rgba(120,0,80,.18);
+}
+.paso button{width:1.8em;height:1.8em;border-radius:50%;font-size:1em;font-weight:700;color:var(--magenta)}
+.paso button:hover{background:var(--rubor)}
+.paso input{
+  width:3.4ch;text-align:center;border:0;background:none;font-family:"Bagel Fat One";font-size:1.6em;color:var(--magenta);
+  -moz-appearance:textfield;appearance:textfield;
+}
+.paso input::-webkit-inner-spin-button,.paso input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.paso input:focus{outline:none}
+.paso:focus-within{outline:4px solid var(--uva);outline-offset:3px}
+.error{color:#8A0040;font-weight:500;font-size:clamp(14px,2vh,20px);margin-top:1.2vh;min-height:1.4em}
+.acciones{display:flex;gap:1em;flex-wrap:wrap;align-items:center;margin-top:2.5vh}
+.btn-grande{
+  font-family:"Bagel Fat One";font-size:clamp(22px,3.8vh,44px);color:var(--blanco);background:var(--magenta);
+  padding:.3em 1.1em .36em;border-radius:999px;box-shadow:0 .14em 0 #A80F57,0 .35em .8em rgba(140,0,70,.35);
+}
+.btn-grande:active{transform:translateY(.1em);box-shadow:0 .04em 0 #A80F57}
+.btn-suave{font-size:clamp(15px,2.2vh,22px);font-weight:500;background:rgba(255,255,255,.8);padding:.7em 1.2em;border-radius:999px}
+.btn-suave:hover{background:var(--blanco)}
+.inicio .heroe{justify-self:center;width:min(100%,60vh);filter:drop-shadow(0 3vh 3vh rgba(110,0,80,.3));animation:corre 2.4s ease-in-out infinite alternate}
+@keyframes corre{from{transform:translateY(0) rotate(-2deg)}to{transform:translateY(-3vh) rotate(2deg)}}
+
+/* ---------- Dialog ---------- */
+dialog{border:0;border-radius:28px;padding:clamp(20px,4vh,40px);max-width:min(92vw,520px);color:var(--ciruela);box-shadow:0 20px 60px rgba(80,0,60,.35)}
+dialog::backdrop{background:rgba(60,0,50,.45)}
+dialog h2{font-family:"Bagel Fat One";font-weight:400;font-size:clamp(26px,4vh,40px);color:var(--magenta);line-height:1.1}
+dialog p{margin:1em 0 1.6em;font-size:clamp(16px,2.2vh,20px);line-height:1.45}
+dialog .acciones{justify-content:flex-end;margin:0}
+dialog .btn-grande{font-size:clamp(18px,2.8vh,28px)}
+dialog .btn-suave{background:var(--rubor)}
+
+canvas#confeti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:10}
+
+/* ---------- Narrow / portrait ---------- */
+@media (max-aspect-ratio: 1/1){
+  :root{--disc-d:min(65vh,88vw)}
+  .inicio{grid-template-columns:1fr;align-content:center;text-align:left;overflow:auto}
+  .inicio .heroe{width:min(70vw,34vh);order:-1;justify-self:end;margin-bottom:-4vh}
+  .m-izq{height:min(22vh,30vw);bottom:11vh}
+  .m-der{height:min(20vh,26vw);bottom:11vh}
+  .globito{right:calc(1.5vw + 20vw);bottom:calc(11vh + 18vh)}
+  .tool .txt{display:none}
+}
+@media (prefers-reduced-motion: reduce){
+  .globo .cuerpo,.globo.entra .cuerpo,.inicio .heroe{animation:none}
+  .globo.inflando .cuerpo{animation-duration:.3s}
+  .numero.slam,.m-izq.salta{animation-duration:.01s}
+}
+</style>
+</head>
+<body>
+
+<!-- Shared balloon gradients -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <radialGradient id="g0" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#FF8CC0"/><stop offset=".55" stop-color="#E8247F"/><stop offset="1" stop-color="#A30D55"/></radialGradient>
+    <radialGradient id="g1" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#FFC4EE"/><stop offset=".55" stop-color="#FF6FD0"/><stop offset="1" stop-color="#C93AA0"/></radialGradient>
+    <radialGradient id="g2" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#B98BF0"/><stop offset=".55" stop-color="#7A35C9"/><stop offset="1" stop-color="#3F1478"/></radialGradient>
+    <radialGradient id="g3" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".6" stop-color="#FFD3EE"/><stop offset="1" stop-color="#F08ACB"/></radialGradient>
+    <symbol id="globo" viewBox="0 0 100 170">
+      <path d="M50 3C78 3 97 27 97 57C97 90 70 113 54 118L58 127H42L46 118C30 113 3 90 3 57C3 27 22 3 50 3Z"/>
+      <ellipse cx="30" cy="34" rx="9" ry="16" transform="rotate(-25 30 34)" fill="#fff" opacity=".45"/>
+      <path d="M50 127c-7 9 7 15 0 24s6 13 0 18" fill="none" stroke="#7B4A86" stroke-width="1.6" stroke-linecap="round"/>
+    </symbol>
+  </defs>
+</svg>
+
+<!-- Setup -->
+<section class="inicio" id="inicio" aria-labelledby="t-inicio">
+  <div>
+    <span class="logo"><img src="img/logo.png" alt="GIAES, Ginecología de Alta Especialidad"></span>
+    <h1 id="t-inicio">¡A reventar globos!</h1>
+    <p class="sub">Elige hasta qué número llega la rifa. Cada globo guarda un número al azar, y cada número sale una sola vez.</p>
+    <form id="form-inicio" novalidate>
+      <div class="campo">
+        <label for="max">Números del 1 al</label>
+        <div class="paso">
+          <button type="button" id="menos" aria-label="Uno menos">−</button>
+          <input id="max" type="number" inputmode="numeric" min="2" max="999" value="50" required>
+          <button type="button" id="mas" aria-label="Uno más">+</button>
+        </div>
+      </div>
+      <p class="error" id="error" role="alert"></p>
+      <div class="acciones">
+        <button class="btn-grande" type="submit">Empezar rifa</button>
+        <button class="btn-suave" type="button" id="continuar" hidden></button>
+      </div>
+    </form>
+  </div>
+  <img class="heroe" src="img/utero-corre.png" alt="">
+</section>
+
+<!-- Raffle -->
+<header class="top">
+  <span class="logo"><img src="img/logo.png" alt="GIAES"></span>
+  <div class="tools">
+    <button class="tool" id="deshacer" title="Regresa el último número a la rifa">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span class="txt">Deshacer último</span></button>
+    <button class="tool" id="nueva">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span class="txt">Nueva rifa</span></button>
+    <button class="tool" id="sonido" aria-pressed="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path id="ondas" d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg><span class="txt">Sonido</span></button>
+    <button class="tool" id="pantalla">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg><span class="txt">Pantalla completa</span></button>
+  </div>
+</header>
+
+<main class="stage">
+  <div class="disc" aria-live="assertive" id="disc"></div>
+  <div class="globos" id="globos"></div>
+  <img class="mascota m-izq" id="m-izq" src="img/utero-corre.png" alt="">
+  <img class="mascota m-der" id="m-der" src="img/ovulo.png" alt="">
+  <div class="globito" id="globito" aria-hidden="true">¡Felicidades!</div>
+  <button class="sortear" id="sortear" aria-keyshortcuts="Space">Sortear<span class="tecla">o toca un globo</span></button>
+</main>
+
+<footer class="bandeja">
+  <h2 id="t-salieron">Salieron</h2>
+  <ol class="salieron" id="salieron" aria-labelledby="t-salieron"></ol>
+  <p class="quedan" id="quedan"></p>
+</footer>
+
+<canvas id="confeti"></canvas>
+
+<dialog id="dlg-nueva">
+  <h2>¿Empezar una rifa nueva?</h2>
+  <p>Se borran los números que ya salieron y vuelves a elegir hasta qué número llega la rifa.</p>
+  <div class="acciones">
+    <button class="btn-suave" value="no" id="dlg-cancelar">Seguir con esta</button>
+    <button class="btn-grande" value="si" id="dlg-si">Empezar de nuevo</button>
+  </div>
+</dialog>
+
+<script>
+(() => {
+  const KEY = "rifa-giaes-v1";
+  const MAX_VISIBLE = 12;
+  const $ = id => document.getElementById(id);
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* ---------- State ---------- */
+  let state = { max: 0, drawn: [] };
+  let sound = true;
+  let busy = false;
+
+  const store = {
+    load() { try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch { return null; } },
+    save() { try { localStorage.setItem(KEY, JSON.stringify({ ...state, sound })); } catch {} },
+    clear() { try { localStorage.removeItem(KEY); } catch {} },
+  };
+  const remaining = () => {
+    const out = new Set(state.drawn), r = [];
+    for (let i = 1; i <= state.max; i++) if (!out.has(i)) r.push(i);
+    return r;
+  };
+  // Unbiased crypto-random integer in [0, n)
+  function randInt(n) {
+    const lim = Math.floor(0x100000000 / n) * n, buf = new Uint32Array(1);
+    do crypto.getRandomValues(buf); while (buf[0] >= lim);
+    return buf[0] % n;
+  }
+
+  /* ---------- Setup screen ---------- */
+  const inicio = $("inicio"), maxIn = $("max"), err = $("error"), cont = $("continuar");
+  const clamp = v => Math.min(999, Math.max(2, v));
+  $("menos").onclick = () => { maxIn.value = clamp((+maxIn.value || 2) - 1); err.textContent = ""; };
+  $("mas").onclick = () => { maxIn.value = clamp((+maxIn.value || 1) + 1); err.textContent = ""; };
+
+  function showSetup() {
+    const saved = store.load();
+    if (saved && saved.max && saved.drawn.length < saved.max && saved.drawn.length > 0) {
+      cont.hidden = false;
+      cont.textContent = `Continuar rifa anterior (quedan ${saved.max - saved.drawn.length} de ${saved.max})`;
+    } else cont.hidden = true;
+    if (saved && saved.max) maxIn.value = saved.max;
+    inicio.hidden = false;
+    setTimeout(() => maxIn.focus(), 50);
+  }
+  $("form-inicio").onsubmit = e => {
+    e.preventDefault();
+    const v = Number(maxIn.value);
+    if (!Number.isInteger(v) || v < 2 || v > 999) { err.textContent = "Escribe un número entero entre 2 y 999."; maxIn.focus(); return; }
+    state = { max: v, drawn: [] };
+    store.save();
+    startRaffle();
+  };
+  cont.onclick = () => { const s = store.load(); state = { max: s.max, drawn: s.drawn }; startRaffle(); };
+
+  /* ---------- Raffle screen ---------- */
+  const globos = $("globos"), disc = $("disc"), btn = $("sortear");
+  const slotsWide = [[8,20],[18,11],[26,25],[7,45],[17,36],[25,52],[92,20],[82,11],[74,25],[93,45],[83,36],[75,52]];
+  const slotsTall = [[12,13],[30,8],[50,6],[70,8],[88,13],[20,27],[80,27],[10,62],[90,62],[30,20],[70,20],[50,15]];
+  const slots = () => (innerWidth / innerHeight < 1 ? slotsTall : slotsWide);
+  let balloonEls = [];
+
+  function startRaffle() {
+    inicio.hidden = true;
+    disc.innerHTML = "";
+    if (state.drawn.length) showNumber(state.drawn.at(-1), state.drawn.length, false);
+    else showIdle();
+    buildBalloons();
+    renderTray();
+    btn.focus();
+  }
+  function showIdle() {
+    disc.innerHTML = `<p class="idle"><strong>¿Quién gana?</strong>Toca un globo o presiona Sortear</p>`;
+  }
+  function showNumber(n, order, animate) {
+    disc.innerHTML = `<div><div class="numero${String(n).length > 2 ? " largo" : ""}${animate ? " slam" : ""}">${n}</div><span class="orden">Número ${order} en salir</span></div>`;
+  }
+  function balloonSize() {
+    return innerWidth / innerHeight < 1 ? "min(13vw, 9vh)" : "min(11.5vh, 7.5vw)";
+  }
+  function makeBalloon(i, entering) {
+    const b = document.createElement("button");
+    b.className = "globo" + (entering ? " entra" : "");
+    b.setAttribute("aria-label", "Globo sorpresa: revienta para sacar un número");
+    const [x, y] = slots()[i];
+    b.style.cssText = `--x:${x}%;--y:${y}%;--w:${balloonSize()};--dur:${2.2 + Math.random() * 1.6}s;--del:-${Math.random() * 3}s;--r:${(1.5 + Math.random() * 2.5).toFixed(1)}deg`;
+    b.dataset.slot = i;
+    b.innerHTML = `<svg class="cuerpo" viewBox="0 0 100 170" aria-hidden="true"><use href="#globo" fill="url(#g${i % 4})"/></svg>`;
+    b.onclick = () => draw(b);
+    return b;
+  }
+  function buildBalloons() {
+    globos.innerHTML = "";
+    const n = Math.min(MAX_VISIBLE, remaining().length);
+    balloonEls = [];
+    for (let i = 0; i < n; i++) { const b = makeBalloon(i, true); b.style.setProperty("--del", `-${Math.random()*3}s`); b.querySelector(".cuerpo").style.animationDelay = `${i * 0.06}s, ${1.1 + i * 0.06}s`; globos.appendChild(b); balloonEls.push(b); }
+    updateControls();
+  }
+  addEventListener("resize", () => {
+    const s = slots(), w = balloonSize();
+    balloonEls.forEach(b => { const [x, y] = s[b.dataset.slot]; b.style.setProperty("--x", x + "%"); b.style.setProperty("--y", y + "%"); b.style.setProperty("--w", w); });
+    sizeCanvas();
+  });
+
+  function renderTray() {
+    const ol = $("salieron");
+    ol.innerHTML = state.drawn.length
+      ? state.drawn.map(n => `<li>${n}</li>`).join("")
+      : `<li class="vacio">Todavía ningún número</li>`;
+    ol.scrollTop = ol.scrollHeight;
+    const r = state.max - state.drawn.length;
+    $("quedan").innerHTML = `Quedan <b>${r}</b> de ${state.max}`;
+    updateControls();
+  }
+  function updateControls() {
+    const done = state.drawn.length >= state.max;
+    btn.innerHTML = done ? `Nueva rifa<span class="tecla">ya salieron todos los números</span>` : `Sortear<span class="tecla">o toca un globo</span>`;
+    btn.disabled = busy;
+    $("deshacer").disabled = busy || state.drawn.length === 0;
+  }
+
+  /* ---------- Draw ---------- */
+  function draw(balloon) {
+    if (busy) return;
+    const pool = remaining();
+    if (!pool.length) return;
+    const live = balloonEls.filter(b => !b.classList.contains("reventado"));
+    if (!balloon) balloon = live[randInt(live.length)];
+    const n = pool[randInt(pool.length)];
+    busy = true; updateControls();
+    hideCheer();
+    audio.inflate();
+    balloon.classList.remove("entra");
+    balloon.classList.add("inflando");
+    setTimeout(() => {
+      const r = balloon.getBoundingClientRect();
+      balloon.classList.add("reventado");
+      audio.pop();
+      burst(r.left + r.width / 2, r.top + r.height * 0.33, +balloon.dataset.slot % 4);
+      state.drawn.push(n);
+      store.save();
+      showNumber(n, state.drawn.length, true);
+      renderTray();
+      cheer();
+      setTimeout(() => {
+        refill(balloon);
+        busy = false; updateControls();
+        if (state.drawn.length >= state.max) disc.querySelector(".orden").textContent = "¡Último número! Ya salieron todos.";
+      }, reduced ? 200 : 900);
+    }, reduced ? 300 : 1150);
+  }
+  function refill(old) {
+    const live = balloonEls.filter(b => !b.classList.contains("reventado")).length;
+    const left = state.max - state.drawn.length;
+    const slot = +old.dataset.slot;
+    old.remove();
+    balloonEls = balloonEls.filter(b => b !== old);
+    if (live < left) { const b = makeBalloon(slot, true); globos.appendChild(b); balloonEls.push(b); }
+  }
+  btn.onclick = () => (state.drawn.length >= state.max ? askNew() : draw());
+  addEventListener("keydown", e => {
+    if (!inicio.hidden || $("dlg-nueva").open) return;
+    if ((e.code === "Space" || e.code === "Enter") && !(e.target instanceof HTMLButtonElement && e.target !== btn)) {
+      e.preventDefault(); btn.click();
+    }
+  });
+
+  /* ---------- Undo / new ---------- */
+  $("deshacer").onclick = () => {
+    if (busy || !state.drawn.length) return;
+    state.drawn.pop(); store.save();
+    if (state.drawn.length) showNumber(state.drawn.at(-1), state.drawn.length, false); else showIdle();
+    const left = state.max - state.drawn.length;
+    if (balloonEls.length < Math.min(MAX_VISIBLE, left)) {
+      const used = new Set(balloonEls.map(b => +b.dataset.slot));
+      const slot = [...Array(MAX_VISIBLE).keys()].find(i => !used.has(i));
+      const b = makeBalloon(slot, true); globos.appendChild(b); balloonEls.push(b);
+    }
+    hideCheer(); renderTray();
+  };
+  const dlg = $("dlg-nueva");
+  function askNew() { dlg.showModal(); $("dlg-cancelar").focus(); }
+  $("nueva").onclick = askNew;
+  $("dlg-cancelar").onclick = () => dlg.close();
+  $("dlg-si").onclick = () => { dlg.close(); store.clear(); state = { max: state.max, drawn: [] }; hideCheer(); store.save(); state.drawn = []; showSetupFresh(); };
+  function showSetupFresh() { try { localStorage.setItem(KEY, JSON.stringify({ max: state.max, drawn: [], sound })); } catch {} showSetup(); }
+
+  /* ---------- Mascots ---------- */
+  const mIzq = $("m-izq"), mDer = $("m-der"), globito = $("globito");
+  const derecha = ["img/ovulo.png", "img/utero-bandera.png"];
+  let cheerCount = 0;
+  function cheer() {
+    mIzq.classList.remove("salta"); void mIzq.offsetWidth; mIzq.classList.add("salta");
+    mDer.src = derecha[cheerCount++ % 2];
+    mDer.classList.add("ve"); globito.classList.add("ve");
+  }
+  function hideCheer() { mDer.classList.remove("ve"); globito.classList.remove("ve"); }
+
+  /* ---------- Sound (synthesized, no files) ---------- */
+  const audio = (() => {
+    let ctx;
+    const ac = () => (ctx ||= new (window.AudioContext || window.webkitAudioContext)());
+    return {
+      inflate() {
+        if (!sound) return;
+        const c = ac(), t = c.currentTime, o = c.createOscillator(), g = c.createGain(), lfo = c.createOscillator(), lg = c.createGain();
+        o.type = "triangle"; o.frequency.setValueAtTime(180, t); o.frequency.exponentialRampToValueAtTime(720, t + 1.1);
+        lfo.frequency.value = 14; lg.gain.value = 18; lfo.connect(lg).connect(o.frequency);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.08, t + 0.15); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.15);
+        o.connect(g).connect(c.destination); o.start(t); lfo.start(t); o.stop(t + 1.2); lfo.stop(t + 1.2);
+      },
+      pop() {
+        if (!sound) return;
+        const c = ac(), t = c.currentTime, len = c.sampleRate * 0.25, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 6);
+        const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+        s.buffer = buf; f.type = "highpass"; f.frequency.value = 900; g.gain.value = 0.9;
+        s.connect(f).connect(g).connect(c.destination); s.start(t);
+        [784, 988, 1319].forEach((hz, i) => {
+          const o = c.createOscillator(), og = c.createGain(), st = t + 0.12 + i * 0.09;
+          o.type = "sine"; o.frequency.value = hz;
+          og.gain.setValueAtTime(0.0001, st); og.gain.exponentialRampToValueAtTime(0.12, st + 0.02); og.gain.exponentialRampToValueAtTime(0.0001, st + 0.5);
+          o.connect(og).connect(c.destination); o.start(st); o.stop(st + 0.55);
+        });
+      },
+    };
+  })();
+  const sBtn = $("sonido");
+  function paintSound() { sBtn.setAttribute("aria-pressed", sound); $("ondas").style.display = sound ? "" : "none"; sBtn.title = sound ? "Silenciar" : "Activar sonido"; }
+  sBtn.onclick = () => { sound = !sound; paintSound(); store.save(); };
+
+  $("pantalla").onclick = () => {
+    if (document.fullscreenElement) document.exitFullscreen?.();
+    else document.documentElement.requestFullscreen?.().catch(() => {});
+  };
+
+  /* ---------- Confetti ---------- */
+  const cv = $("confeti"), cx = cv.getContext("2d");
+  const palettes = [["#E8247F","#FF8CC0","#A30D55"],["#FF6FD0","#FFC4EE","#C93AA0"],["#7A35C9","#B98BF0","#3F1478"],["#FFD3EE","#FFFFFF","#F08ACB"]];
+  const confettiColors = ["#E8247F","#FF6FD0","#7A35C9","#FFD3EE","#FFFFFF","#FFB800"];
+  let parts = [], raf = 0;
+  function sizeCanvas() { const dpr = Math.min(devicePixelRatio || 1, 2); cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+  sizeCanvas();
+  function burst(x, y, pal) {
+    const count = reduced ? 30 : 140;
+    for (let i = 0; i < count; i++) {
+      const shard = i < 26, a = Math.random() * Math.PI * 2, sp = (shard ? 6 : 4) + Math.random() * (shard ? 10 : 12);
+      parts.push({
+        x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - (shard ? 2 : 6),
+        rot: Math.random() * 6, vr: (Math.random() - .5) * .4, life: 1, decay: .006 + Math.random() * .01,
+        w: shard ? 14 + Math.random() * 18 : 7 + Math.random() * 7, h: shard ? 6 + Math.random() * 10 : 4 + Math.random() * 5,
+        c: shard ? palettes[pal][i % 3] : confettiColors[i % confettiColors.length], shard,
+      });
+    }
+    if (!raf) raf = requestAnimationFrame(tick);
+  }
+  function tick() {
+    cx.clearRect(0, 0, innerWidth, innerHeight);
+    parts = parts.filter(p => p.life > 0 && p.y < innerHeight + 40);
+    for (const p of parts) {
+      p.vy += p.shard ? .35 : .18; p.vx *= .985; p.vy *= .985; p.x += p.vx; p.y += p.vy; p.rot += p.vr; p.life -= p.decay;
+      cx.save(); cx.globalAlpha = Math.max(0, Math.min(1, p.life * 1.5)); cx.translate(p.x, p.y); cx.rotate(p.rot);
+      cx.fillStyle = p.c;
+      if (p.shard) { cx.beginPath(); cx.moveTo(-p.w/2, 0); cx.quadraticCurveTo(0, -p.h, p.w/2, 0); cx.quadraticCurveTo(0, p.h*.3, -p.w/2, 0); cx.fill(); }
+      else cx.fillRect(-p.w/2, -p.h/2, p.w, p.h * Math.abs(Math.cos(p.rot * 2)) + 1);
+      cx.restore();
+    }
+    raf = parts.length ? requestAnimationFrame(tick) : 0;
+    if (!raf) cx.clearRect(0, 0, innerWidth, innerHeight);
+  }
+
+  /* ---------- Boot ---------- */
+  const saved = store.load();
+  if (saved && typeof saved.sound === "boolean") sound = saved.sound;
+  paintSound();
+  if (saved && saved.max >= 2 && Array.isArray(saved.drawn) && saved.drawn.length > 0 && saved.drawn.length <= saved.max) {
+    state = { max: saved.max, drawn: saved.drawn };
+    inicio.hidden = true; startRaffle();
+  } else showSetup();
+})();
+</script>
+</body>
+</html>
